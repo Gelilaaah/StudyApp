@@ -1,0 +1,14 @@
+# Local secrets and settings
+.env
+
+# SQLite database and uploaded files
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Test / tool caches
+.pytest_cache/

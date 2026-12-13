@@ -1,0 +1,25 @@
+# StudyLight — build the image (which includes LibreOffice for legacy .doc/.ppt
+# conversion) and run it with the database and uploads kept on a named volume.
+#
+#   docker compose up --build
+#
+# Values can be overridden from a ".env" file next to this one (Docker Compose
+# reads it automatically) or from the shell environment.
+services:
+  studylight:
+    build: .
+    image: studylight
+    ports:
+      - "8000:8000"
+    environment:
+      # Use a long random value in any real deployment.
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
+      # Leave empty to run in demo mode (no AI calls, no cost).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # STUDY_DB and UPLOAD_DIR already point at /data inside the image.
+    volumes:
+      - studylight-data:/data
+    restart: unless-stopped
+
+volumes:
+  studylight-data:

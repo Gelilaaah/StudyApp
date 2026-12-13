@@ -110,6 +110,11 @@ mark.hl.flash{outline:3px solid var(--accent)}
 .genbox{background:var(--page);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}
 .score{font-size:13.5px;color:var(--muted)}
 .qcard.correct{border-color:var(--ok)}.qcard.partial{border-color:var(--mid)}.qcard.incorrect{border-color:var(--bad)}
+.kp{margin:8px 0 0;padding-left:20px} .kp li{margin:3px 0}
+.fc{border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin:8px 0;background:var(--page)}
+.fc summary{cursor:pointer;font-weight:600}
+.fc .a{margin-top:8px;color:var(--muted);white-space:pre-wrap}
+.rev{display:block;width:100%;text-align:left;background:var(--accent-soft);border:0;border-radius:8px;padding:8px 10px;margin:6px 0}
 .qtext{font:16.5px/1.55 var(--serif);white-space:pre-wrap;margin:8px 0 12px}
 .opts{display:flex;flex-direction:column;gap:8px}
 .opt{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
@@ -134,7 +139,27 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:fi
 #toasts{position:fixed;top:60px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:min(380px,calc(100% - 24px))}
 .toast{background:var(--ink);color:var(--page);padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .toast.error{background:var(--bad);color:#fff}
+.toast.ok{background:var(--ok);color:#fff}
+.toast.warn{background:var(--mid);color:var(--ink)}
 #mobilenav{display:none}
+
+/* auth + settings */
+.overlay{position:fixed;inset:0;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.authcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:390px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.authcard h2{font:700 21px var(--serif);margin-bottom:4px}
+.authcard label{display:block;font-size:13px;color:var(--muted);margin:14px 0 4px}
+.authcard .err{color:var(--bad);font-size:13.5px;min-height:18px;margin-top:10px}
+.authrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.authrow .btn{flex:1}
+.field{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.field:last-of-type{border-bottom:1px solid var(--line)}
+.field .fl{flex:1}.field .fl b{display:block;font-weight:600}.field .fl span{font-size:12.5px;color:var(--muted)}
+.switch{position:relative;width:46px;height:26px;flex:none}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch i{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:background .15s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--page);transition:transform .15s}
+.switch input:checked + i{background:var(--accent)}
+.switch input:checked + i::after{transform:translateX(20px)}
 
 @media (max-width:999px){
   main{display:block;height:calc(100dvh - 52px - 56px)}
@@ -156,13 +181,16 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:fi
   <div class="spacer"></div>
   <span id="modeChip" class="chip"></span>
   <button id="usageBtn" class="chip" title="Tokens used by the AI">Tokens today: 0</button>
+  <button id="settingsBtn" class="chip hidden" title="Your settings">Settings</button>
+  <span id="userChip" class="chip hidden"></span>
+  <button id="logoutBtn" class="chip hidden" title="Sign out">Sign out</button>
 </header>
 
 <main>
   <aside id="library">
     <label class="drop" id="drop" for="fileInput">
-      <b>Add a file</b><span class="muted small">PDF, Word, TXT or Markdown. Drop it here or tap to choose.</span>
-      <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.markdown" hidden>
+      <b>Add a file</b><span class="muted small">PDF, Word, PowerPoint, TXT or Markdown. Drop it here or tap to choose.</span>
+      <input id="fileInput" type="file" accept=".pdf,.docx,.pptx,.doc,.ppt,.txt,.md,.markdown" hidden>
     </label>
     <div id="uploadStatus" class="muted small" style="margin-top:8px"></div>
     <div class="side-h">Your files</div>
@@ -196,9 +224,11 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:fi
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tabHl" aria-selected="true">Highlights</button>
       <button class="tab" role="tab" id="tabQ" aria-selected="false">Quiz</button>
+      <button class="tab" role="tab" id="tabR" aria-selected="false">Revise</button>
     </div>
     <div class="pane" id="hlPane"></div>
     <div class="pane hidden" id="qPane"></div>
+    <div class="pane hidden" id="rPane"></div>
   </aside>
 </main>
 
@@ -213,6 +243,33 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:fi
   <div id="usageBody"></div>
   <div class="row" style="justify-content:flex-end"><button class="btn sec" id="usageClose">Close</button></div>
 </dialog>
+<dialog id="settingsDialog">
+  <h3 style="font:700 18px var(--serif)">Settings</h3>
+  <div class="field">
+    <div class="fl"><b>Complete sentences</b><span>When you highlight part of a sentence, extend it to the whole sentence.</span></div>
+    <label class="switch"><input id="setComplete" type="checkbox"><i></i></label>
+  </div>
+  <div class="field">
+    <div class="fl"><b>Import underlines</b><span>Also bring in plain underlines from PDFs, not just highlighter marks.</span></div>
+    <label class="switch"><input id="setUnderlines" type="checkbox"><i></i></label>
+  </div>
+  <div class="row" style="justify-content:flex-end"><button class="btn sec" id="settingsClose">Close</button></div>
+</dialog>
+<div id="authOverlay" class="overlay hidden">
+  <form class="authcard" id="authForm">
+    <h2>Sign in to StudyLight</h2>
+    <p class="muted small">Your files and highlights are private to your account.</p>
+    <label for="authEmail">Email</label>
+    <input id="authEmail" type="email" autocomplete="username" required>
+    <label for="authPass">Password</label>
+    <input id="authPass" type="password" autocomplete="current-password" required>
+    <div class="err" id="authErr"></div>
+    <div class="authrow">
+      <button class="btn" type="submit" id="loginBtn">Sign in</button>
+      <button class="btn sec" type="button" id="registerBtn">Create account</button>
+    </div>
+  </form>
+</div>
 <div id="toasts" role="status" aria-live="polite"></div>
 
 <script>
@@ -255,13 +312,15 @@ function md(src) {
   }
   return html + (list ? '</ul>' : '');
 }
-async function api(path, { method = 'GET', body, form } = {}) {
+async function api(path, { method = 'GET', body, form, auth = true } = {}) {
   const opt = { method, headers: {} };
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   if (form) opt.body = form;
+  if (auth && TOKEN) opt.headers['Authorization'] = 'Bearer ' + TOKEN;
   const r = await fetch(path, opt);
   let data = null;
   try { data = await r.json(); } catch (_) {}
+  if (r.status === 401 && auth) { TOKEN = null; showAuth('Please sign in again.'); }
   if (!r.ok) {
     let d = data && data.detail;
     if (Array.isArray(d)) d = d.map(x => x.msg).join('; ');
@@ -270,9 +329,68 @@ async function api(path, { method = 'GET', body, form } = {}) {
   return data;
 }
 
-const S = { status: null, docs: [], doc: null, chapter: null, hls: [], questions: [], scope: 'chapter', tab: 'hl', pending: null, busy: {} };
+const S = { status: null, docs: [], doc: null, chapter: null, hls: [], questions: [], scope: 'chapter', tab: 'hl', pending: null, busy: {}, materials: undefined };
+let TOKEN = null, SETTINGS = {};
 const TYPE_LABEL = { mcq: 'Multiple choice', true_false: 'True or false', fill_blank: 'Fill in the blank', short_answer: 'Short answer' };
 const chapterHls = () => S.hls.filter(x => x.chapter_id === (S.chapter && S.chapter.id));
+
+/* ------------------------------------------------------- auth / settings */
+function showAuth(msg) {
+  $('#authOverlay').classList.remove('hidden');
+  $('#authErr').textContent = msg || '';
+  setTimeout(() => { const e = $('#authEmail'); if (e && !e.value) e.focus(); }, 30);
+}
+function hideAuth() { $('#authOverlay').classList.add('hidden'); }
+function setAccount(email) {
+  const chip = $('#userChip');
+  chip.classList.toggle('hidden', !email);
+  chip.textContent = email || '';
+  $('#logoutBtn').classList.toggle('hidden', !email);
+  $('#settingsBtn').classList.toggle('hidden', !email);
+}
+function adoptSession(res) {
+  TOKEN = res.token;
+  SETTINGS = res.settings || {};
+  try { localStorage.setItem('sl.token', TOKEN); localStorage.setItem('sl.email', res.user.email); } catch (_) {}
+  $('#authPass').value = '';
+  hideAuth();
+  setAccount(res.user.email);
+}
+async function submitAuth(mode) {
+  const email = $('#authEmail').value.trim(), password = $('#authPass').value;
+  $('#authErr').textContent = '';
+  if (!email || !password) { $('#authErr').textContent = 'Enter your email and password.'; return; }
+  try {
+    const path = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    adoptSession(await api(path, { method: 'POST', body: { email, password }, auth: false }));
+    await afterLogin();
+  } catch (e) { $('#authErr').textContent = e.message; }
+}
+function logout() {
+  TOKEN = null; SETTINGS = {};
+  try { localStorage.removeItem('sl.token'); localStorage.removeItem('sl.email'); } catch (_) {}
+  setAccount(null);
+  Object.assign(S, { docs: [], doc: null, chapter: null, hls: [], questions: [] });
+  renderAll();
+  showAuth('Signed out.');
+}
+async function afterLogin() {
+  await refreshStatus().catch(() => {});
+  await loadDocs();
+  let id = null; try { id = +localStorage.getItem('sl.doc'); } catch (_) {}
+  const pick = S.docs.find(d => d.id === id) || S.docs[0];
+  if (pick) await selectDoc(pick.id); else renderAll();
+}
+function openSettings() {
+  $('#setComplete').checked = !!SETTINGS.auto_complete_sentences;
+  $('#setUnderlines').checked = !!SETTINGS.import_underlines;
+  $('#settingsDialog').showModal();
+}
+async function saveSettings() {
+  const body = { auto_complete_sentences: $('#setComplete').checked, import_underlines: $('#setUnderlines').checked };
+  try { SETTINGS = await api('/api/settings', { method: 'PATCH', body }); }
+  catch (e) { toast(e.message, 'error'); }
+}
 
 /* ------------------------------------------------------------ status/usage */
 function renderStatus() {
@@ -343,6 +461,11 @@ async function upload(file) {
     const doc = await api('/api/documents', { method: 'POST', form: fd });
     await loadDocs(); await selectDoc(doc.id); setView('reader');
     toast(`Added "${doc.title}" with ${doc.chapters.length} chapter${doc.chapters.length === 1 ? '' : 's'}.`);
+    const im = doc.import;
+    if (im && im.found) {
+      const extra = im.unmapped ? `, ${im.unmapped} couldn't be placed` : '';
+      toast(`Imported ${im.found} highlight${im.found === 1 ? '' : 's'} already marked in this file${extra}.`, 'ok', 8000);
+    } else if (im && im.warning) toast(im.warning, 'warn', 8000);
   } catch (e) { toast(e.message, 'error', 8000); }
   $('#uploadStatus').textContent = '';
   $('#fileInput').value = '';
@@ -427,8 +550,13 @@ function setView(v) {
 }
 function setTab(t) {
   S.tab = t;
-  $('#tabHl').setAttribute('aria-selected', t === 'hl'); $('#tabQ').setAttribute('aria-selected', t === 'q');
-  $('#hlPane').classList.toggle('hidden', t !== 'hl'); $('#qPane').classList.toggle('hidden', t !== 'q');
+  $('#tabHl').setAttribute('aria-selected', t === 'hl');
+  $('#tabQ').setAttribute('aria-selected', t === 'q');
+  $('#tabR').setAttribute('aria-selected', t === 'r');
+  $('#hlPane').classList.toggle('hidden', t !== 'hl');
+  $('#qPane').classList.toggle('hidden', t !== 'q');
+  $('#rPane').classList.toggle('hidden', t !== 'r');
+  if (t === 'r' && S.doc && S.materials === undefined) loadMaterials();
 }
 function jumpTo(hl) {
   const go = () => {
@@ -585,7 +713,52 @@ function renderQuiz() {
   }
 }
 
-function renderAll() { renderLibrary(); renderReader(); renderHighlights(); renderQuiz(); }
+function renderAll() { renderLibrary(); renderReader(); renderHighlights(); renderQuiz(); renderMaterials(); }
+
+/* ------------------------------------------------------- revision pack */
+async function loadMaterials() {
+  if (!S.doc) return;
+  S.busy.materials = true; renderMaterials();
+  try { S.materials = await api(`/api/documents/${S.doc.id}/revision-pack`); }
+  catch (_) { S.materials = null; }        // 404 simply means none has been built yet
+  delete S.busy.materials; renderMaterials();
+}
+async function buildMaterials() {
+  if (!S.doc) return;
+  S.busy.build = true; renderMaterials();
+  try {
+    S.materials = await api(`/api/documents/${S.doc.id}/revision-pack`, { method: 'POST' });
+    toast('Revision pack ready.');
+  } catch (e) { toast(e.message, 'error', 8000); }
+  delete S.busy.build; renderMaterials();
+}
+function renderMaterials() {
+  const box = $('#rPane'); box.replaceChildren();
+  if (!S.doc) { box.append(h('p', { class: 'muted', text: 'Add a file first.' })); return; }
+  box.append(h('div', { class: 'genbox' },
+    h('button', { class: 'btn', disabled: !!S.busy.build, onclick: buildMaterials },
+      S.busy.build ? 'Building…' : S.materials ? 'Rebuild revision pack' : 'Build revision pack'),
+    h('div', { class: 'muted small' }, 'A summary of each chapter, flashcards made from your highlights, and a list of what to review again.')));
+  if (S.busy.materials) { box.append(h('p', { class: 'muted', text: 'Loading…' })); return; }
+  const pack = S.materials;
+  if (!pack) { box.append(h('p', { class: 'muted', text: 'No revision pack yet. Build one above.' })); return; }
+  if (S.busy.build === undefined && pack.model === 'demo') box.append(h('p', { class: 'muted small', text: 'Demo mode: this pack was made by simple rules, not AI.' }));
+  for (const s of pack.summaries || []) {
+    box.append(h('h3', { style: 'font:700 15px var(--serif);margin:16px 0 6px', text: s.title || 'Summary' }));
+    box.append(h('div', { html: md(s.summary || '') }));
+    if ((s.key_points || []).length) box.append(h('ul', { class: 'kp' }, ...s.key_points.map(p => h('li', { text: p }))));
+  }
+  if ((pack.flashcards || []).length) {
+    box.append(h('h3', { style: 'font:700 15px var(--serif);margin:16px 0 6px', text: `Flashcards (${pack.flashcards.length})` }));
+    for (const c of pack.flashcards) box.append(h('details', { class: 'fc' }, h('summary', {}, c.front), h('div', { class: 'a', html: md(c.back) })));
+  }
+  if ((pack.review || []).length) {
+    box.append(h('h3', { style: 'font:700 15px var(--serif);margin:16px 0 6px', text: 'To review' }));
+    for (const r of pack.review) box.append(h('button', { class: 'rev', title: r.confused ? 'You found this confusing' : 'No question yet',
+      onclick: () => jumpTo({ id: r.highlight_id, chapter_id: r.chapter_id }) },
+      h('span', { text: (r.confused ? '⚠ ' : '') + r.text })));
+  }
+}
 
 /* -------------------------------------------------------------------- init */
 function wire() {
@@ -611,19 +784,34 @@ function wire() {
     const card = document.getElementById('hl-' + hl.id);
     if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); card.animate([{ outline: '3px solid var(--accent)' }, { outline: '3px solid transparent' }], { duration: 1400 }); }
   });
-  $('#tabHl').onclick = () => setTab('hl'); $('#tabQ').onclick = () => setTab('q');
+  $('#tabHl').onclick = () => setTab('hl'); $('#tabQ').onclick = () => setTab('q'); $('#tabR').onclick = () => setTab('r');
   document.querySelectorAll('#mobilenav button').forEach(b => b.onclick = () => setView(b.dataset.v));
   $('#usageBtn').onclick = () => showUsage().catch(e => toast(e.message, 'error'));
   $('#usageClose').onclick = () => $('#usageDialog').close();
+  $('#authForm').addEventListener('submit', e => { e.preventDefault(); submitAuth('login'); });
+  $('#registerBtn').onclick = () => submitAuth('register');
+  $('#logoutBtn').onclick = logout;
+  $('#settingsBtn').onclick = openSettings;
+  $('#settingsClose').onclick = () => $('#settingsDialog').close();
+  $('#setComplete').addEventListener('change', saveSettings);
+  $('#setUnderlines').addEventListener('change', saveSettings);
 }
 async function init() {
   wire();
+  try { TOKEN = localStorage.getItem('sl.token'); } catch (_) {}
+  if (!TOKEN) { renderAll(); showAuth(); return; }
   try {
-    await refreshStatus(); await loadDocs();
-    let id = null; try { id = +localStorage.getItem('sl.doc'); } catch (_) {}
-    const pick = S.docs.find(d => d.id === id) || S.docs[0];
-    if (pick) await selectDoc(pick.id); else renderAll();
-  } catch (e) { toast(e.message, 'error', 10000); renderAll(); }
+    const me = await api('/api/me');
+    SETTINGS = me.settings || {};
+    setAccount(me.user.email);
+    await afterLogin();
+  } catch (e) {
+    TOKEN = null;
+    try { localStorage.removeItem('sl.token'); } catch (_) {}
+    setAccount(null);
+    renderAll();
+    showAuth('Please sign in again.');
+  }
 }
 init();
 })();

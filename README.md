@@ -5,6 +5,9 @@ Upload a file, highlight while you study, and get explanations and questions for
 - Highlights are grouped by chapter.
 - Mark a highlight "I don't get this" and it gets an explanation.
 - Questions adapt to each highlight: short or simple text gets true/false or fill-in-the-blank, medium text gets multiple choice, long or dense text gets short answer.
+- Build a **revision pack**: a summary per chapter (with key points), a flashcard for each highlight, and a "to review" list of the parts you marked confusing.
+
+Supported uploads: **PDF, DOCX, PPTX, DOC, PPT, TXT, MD**. Each account sees only its own documents.
 
 ## Run it
 
@@ -16,9 +19,48 @@ cp .env.example .env        # then paste your key after ANTHROPIC_API_KEY=
 python main.py              # open http://127.0.0.1:8000
 ```
 
-Try `samples/photosynthesis.txt` first. Without an API key the app runs in **demo mode** (simple rules, no AI, no cost) so you can test the whole flow. The header shows which mode you are in. Get a key from console.anthropic.com.
+Register an account on first use (email + password). Try `samples/photosynthesis.txt` first. Without an API key the app runs in **demo mode** (simple rules, no AI, no cost) so you can test the whole flow. The header shows which mode you are in. Get a key from console.anthropic.com.
 
-Run the checks with `python tests/test_app.py` (no API calls are made).
+### Tests
+
+No API calls are made by either suite (no key -> demo mode).
+
+```bash
+python tests/test_app.py    # script-style end-to-end checks
+pytest                      # fixture-based suite (see pytest.ini)
+```
+
+### Docker
+
+```bash
+docker build -t studylight .
+docker run -p 8000:8000 -v studylight-data:/data -e JWT_SECRET=change-me studylight
+```
+
+Or with Compose (reads a `.env` file next to it for `JWT_SECRET` / `ANTHROPIC_API_KEY`):
+
+```bash
+docker compose up --build
+```
+
+The image installs LibreOffice, so legacy `.doc`/`.ppt` uploads work out of the box.
+
+## Formats and how they are read
+
+| Format | Chapters come from | Extra |
+|---|---|---|
+| PDF | bookmarks, else "Chapter N" headings, else fixed page groups | records `page_start`/`page_end` per chapter |
+| DOCX | Word heading styles (or "Chapter N" lines) | tables kept as plain text |
+| PPTX | "Section Header" slides, else 10 slides per chapter | records `slide_start`/`slide_end`; speaker notes only if the setting is on |
+| TXT / MD | `#` headings or "Chapter N:" lines | |
+| DOC / PPT | converted to DOCX/PPTX first, then read as above | needs LibreOffice (see below) |
+
+Every chapter also stores a **paragraph index**: the UTF-16 offset range of each paragraph, plus the page (PDF) or slide (PPTX) it came from. This is what lets a highlight that was already inside the file be mapped back to the exact spot it was marked.
+
+### Legacy .doc and .ppt
+
+These are old OLE2 containers that the modern parsers cannot open, so StudyLight converts them with **LibreOffice headless** (`soffice --headless --convert-to`) in a temporary folder, then reads the result. If LibreOffice is not installed the upload is rejected with a clear message instead of a broken document. Install it (any recent version) and make sure `soffice` is on the `PATH`, or set `SOFFICE_PATH` in `.env` to the binary (for example `C:\Program Files\LibreOffice\program\soffice.exe`). The Docker image already includes it.
+
 
 ## Where AI is used (and where it isn't)
 
@@ -29,6 +71,10 @@ Run the checks with `python tests/test_app.py` (no API calls are made).
 | Measure highlight length and difficulty, pick question type | No | `ai.analyze_text`, `ai.plan_question` |
 | Explain a passage you didn't understand | **Yes** | `ai.explain` |
 | Write the question | **Yes** | `ai.generate_questions` |
+| Summarize a chapter or the whole document | **Yes** | `ai.summarize` |
+| Write a flashcard for each highlight | **Yes** | `ai.make_flashcards` |
+| Detect highlights already marked inside a file | No | `highlight_import.py` |
+| Grow a selection to whole sentences | No | `sentence_completion.py` |
 | Grade multiple choice, true/false, fill-in-the-blank | No | `ai.grade` (exact and typo-tolerant matching) |
 | Grade short answers | **Yes** | `ai.grade` |
 
@@ -54,23 +100,49 @@ How the app keeps usage low:
 - Only highlights without a question get new ones, and one click is capped at 30 highlights.
 - Small model (`claude-haiku-5-5`) for explaining and writing questions; a stronger one (`claude-sonnet-5-5`) only for grading short answers. Change either in `.env`.
 
+## API errors
+
+Every error uses the same shape, so a client only has to handle one case:
+
+```json
+{"detail": "Document not found.",
+ "error": {"code": "not_found", "message": "Document not found."}}
+```
+
+`detail` is always a readable string. `error.code` is a short machine-readable
+code (`not_found`, `unauthorized`, `conflict`, `rate_limited`, `upstream_error`,
+`validation_error`, ...). A request whose body/params fail validation returns
+`422` with `error.code = "validation_error"`, the same `detail`, and an extra
+`errors` list of the individual field errors. Response shapes are described by
+Pydantic models in `main.py` and shown in the interactive docs at `/docs`.
+
 ## Files
 
 ```
-main.py        API server (FastAPI)
+main.py        API server (FastAPI): routes, response models, error handling
 ai.py          all AI logic: difficulty rules, prompts, Claude calls, grading, token logging
-docparse.py    PDF / DOCX / TXT / MD -> chapters
-db.py          SQLite tables and queries
+docparse.py    PDF / DOCX / PPTX / TXT / MD -> chapters (+ page/slide metadata)
+convert.py     legacy .doc / .ppt -> .docx / .pptx via LibreOffice headless
+storage.py     upload validation (magic bytes), filenames, on-disk originals
+auth.py        password hashing, signed tokens, get_current_user
+db.py          SQLite tables, migrations and queries
 config.py      settings from .env
+sentence_completion.py   grow a selection to whole sentences (no AI)
+highlight_import.py      find highlights already marked inside a file (no AI)
 static/index.html   the web app (no build step)
-tests/test_app.py   end-to-end checks
+tests/test_app.py   end-to-end checks (run as a script)
+tests/test_pytest.py fixture-based pytest suite
+pytest.ini     pytest config (keeps test_app.py out of collection)
+Dockerfile     image with LibreOffice for legacy conversion
+docker-compose.yml   run the image with a persistent data volume
 ```
 
 ## Limits
 
-- Single user, no login. Before putting it online, add accounts, and keep the API key on the server only (it already is).
+- Accounts and per-user isolation are in place. Keep the API key on the server only (it already is), and set `JWT_SECRET` in `.env`.
 - Scanned PDFs (images of pages) are rejected; OCR is not included.
 - Word tables are kept as plain text; images are ignored.
 - Chapters come from the file's own structure. A file with none is split by pages or length.
 - Highlights can't overlap. Delete one before selecting across it.
+- Legacy `.doc`/`.ppt` need LibreOffice; without it those uploads are refused with a clear message.
 - Quality of explanations and questions on real study material depends on Claude's output; review the first few before relying on them.
