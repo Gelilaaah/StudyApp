@@ -9,3 +9,4 @@ anthropic>=0.40
 # --- tests only (not needed to run the app) ---
 pytest>=8.0
 reportlab>=4.0
+google-genai
