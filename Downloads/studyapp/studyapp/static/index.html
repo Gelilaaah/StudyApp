@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyLight</title>
+<style>
+:root{
+  --bg:#e9edf2; --panel:#f6f8fa; --page:#fdfdfb; --ink:#17202e; --muted:#5d6878; --line:#d5dbe3;
+  --accent:#2d45e8; --accent-ink:#fff; --accent-soft:#e4e8ff;
+  --hl:#ffe45c; --hl-ink:#17202e; --pink:#ff8fc0; --pink-soft:#ffe1ef;
+  --ok:#17803f; --ok-soft:#dff3e6; --bad:#b4281e; --bad-soft:#fde5e2; --mid:#946200; --mid-soft:#fff0cc;
+  --serif:"Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#10151d; --panel:#171e29; --page:#1c2432; --ink:#e8edf4; --muted:#9aa6b8; --line:#2c3748;
+    --accent:#8fa0ff; --accent-ink:#0d1330; --accent-soft:#222b57;
+    --hl:#7a6a12; --hl-ink:#fff7d1; --pink:#a1456f; --pink-soft:#46243a;
+    --ok:#6ad394; --ok-soft:#173523; --bad:#ff8f84; --bad-soft:#40201d; --mid:#f0c35a; --mid-soft:#3b2f12; }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,mark:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.hidden{display:none!important}
+
+header.top{height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{font:700 18px var(--serif);letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.logo i{display:inline-block;width:22px;height:12px;background:var(--hl);border-radius:2px;transform:rotate(-6deg)}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12.5px;background:var(--accent-soft);color:var(--ink);border:1px solid transparent;white-space:nowrap}
+.chip.warn{background:var(--pink-soft)} .chip.live{background:var(--ok-soft)} .chip.demo{background:var(--mid-soft)}
+button.chip{border-color:var(--line);background:transparent}
+button.chip:hover{background:var(--accent-soft)}
+
+main{height:calc(100dvh - 52px);display:grid;grid-template-columns:260px minmax(0,1fr) 410px}
+#library,#study{background:var(--panel);overflow:auto;min-height:0}
+#library{border-right:1px solid var(--line);padding:14px}
+#study{border-left:1px solid var(--line)}
+#reader{min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+h2,h3{margin:0}
+.side-h{font:600 13px var(--sans);color:var(--muted);margin:18px 0 6px}
+.drop{display:block;border:2px dashed var(--line);border-radius:var(--r);padding:16px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop b{display:block;font-weight:600}
+.doc{display:flex;align-items:stretch;border-radius:8px}
+.doc.active{background:var(--accent-soft)}
+.doc-main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:8px 10px}
+.doc-title{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-meta{display:block;font-size:12.5px;color:var(--muted)}
+.icon-btn{background:none;border:0;color:var(--muted);padding:0 10px;border-radius:8px}
+.icon-btn:hover{color:var(--bad)}
+.chap{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:7px 8px;border-radius:0 8px 8px 0}
+.chap:hover{background:var(--accent-soft)}
+.chap.active{border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.chap .t{flex:1;min-width:0}
+.dots{display:inline-flex;gap:3px;flex:none}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--hl);display:block}
+.dots i.p{background:var(--pink)}
+
+/* reader */
+.reader-head{display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.reader-head h2{font:700 19px/1.25 var(--serif);flex:1;min-width:0}
+.nav-btn{border:1px solid var(--line);background:var(--page);border-radius:8px;padding:5px 12px}
+.nav-btn:disabled{opacity:.4;cursor:default}
+.reader-scroll{flex:1;overflow:auto;padding:28px 20px 120px}
+.page{max-width:68ch;margin:0 auto;background:var(--page);border:1px solid var(--line);border-radius:var(--r);padding:36px 40px}
+#chapterText{white-space:pre-wrap;font:18px/1.85 var(--serif);overflow-wrap:anywhere;margin:0}
+mark.hl{background:var(--hl);color:var(--hl-ink);border-radius:3px;padding:1px 0;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+mark.hl.confused{background:var(--pink);color:var(--ink);text-decoration:underline wavy rgba(0,0,0,.35) 1px;text-underline-offset:4px}
+mark.hl.flash{outline:3px solid var(--accent)}
+.empty{max-width:46ch;margin:12vh auto;text-align:center;padding:0 20px}
+.empty h2{font:700 24px var(--serif);margin-bottom:8px}
+.selbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--page);border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px rgba(10,20,40,.3);max-width:calc(100% - 24px)}
+.selbar span{font-size:13px;padding:0 6px;white-space:nowrap}
+.selbar button{border:0;border-radius:9px;padding:8px 12px;font-weight:600}
+.b-hl{background:var(--hl);color:#17202e}.b-conf{background:var(--pink);color:#17202e}
+
+/* study panel */
+.tabs{display:flex;position:sticky;top:0;background:var(--panel);z-index:2;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:12px 8px;font-weight:600;color:var(--muted)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.pane{padding:14px}
+.group{margin-bottom:20px}
+.group-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.group-head h3{font:700 15px/1.3 var(--serif);flex:1}
+.card{background:var(--page);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.hlcard{border-left:6px solid var(--hl)} .hlcard.confused{border-left-color:var(--pink)}
+.snippet{display:block;width:100%;text-align:left;background:none;border:0;padding:0;font:15px/1.55 var(--serif)}
+.snippet-text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.snippet.open .snippet-text{-webkit-line-clamp:unset}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px;font-size:12.5px;color:var(--muted);align-items:center}
+.explain{margin-top:10px;background:var(--pink-soft);border-radius:8px;padding:10px 12px;font-size:14.5px}
+.explain p{margin:0 0 8px}.explain p:last-child{margin:0}.explain ul{margin:0 0 8px;padding-left:20px}
+.explaining{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--muted)}
+.actions{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}
+.link{background:none;border:0;padding:2px 0;color:var(--accent);font-weight:600;font-size:13.5px}
+.link:hover{text-decoration:underline}.link.danger{color:var(--bad)}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:9px;padding:9px 14px;font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:0;padding:6px 12px;font-size:13.5px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.genbox{background:var(--page);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}
+.score{font-size:13.5px;color:var(--muted)}
+.qcard.correct{border-color:var(--ok)}.qcard.partial{border-color:var(--mid)}.qcard.incorrect{border-color:var(--bad)}
+.qtext{font:16.5px/1.55 var(--serif);white-space:pre-wrap;margin:8px 0 12px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.opt:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+.opt.right{background:var(--ok-soft);border-color:var(--ok)}.opt.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.tf{display:flex;gap:8px}.tf .opt{flex:1;text-align:center;font-weight:600}
+input[type=text],textarea{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+.row{display:flex;gap:8px;margin-top:8px}
+.result{margin-top:12px;padding:10px 12px;border-radius:9px;font-size:14.5px}
+.result.correct{background:var(--ok-soft)}.result.partial{background:var(--mid-soft)}.result.incorrect{background:var(--bad-soft)}
+.result b{display:block;margin-bottom:2px}
+.result .ans{margin-top:6px}
+.spinner{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;max-width:560px;width:calc(100% - 24px)}
+dialog::backdrop{background:rgba(10,20,40,.45)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+#toasts{position:fixed;top:60px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:min(380px,calc(100% - 24px))}
+.toast{background:var(--ink);color:var(--page);padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.error{background:var(--bad);color:#fff}
+#mobilenav{display:none}
+
+@media (max-width:999px){
+  main{display:block;height:calc(100dvh - 52px - 56px)}
+  #library,#reader,#study{display:none;height:100%;border:0}
+  body[data-view=library] #library{display:block}
+  body[data-view=reader] #reader{display:flex}
+  body[data-view=study] #study{display:block}
+  #mobilenav{display:flex;position:fixed;bottom:0;left:0;right:0;height:56px;background:var(--panel);border-top:1px solid var(--line)}
+  #mobilenav button{flex:1;background:none;border:0;font-weight:600;color:var(--muted)}
+  #mobilenav button[aria-current=true]{color:var(--accent)}
+  .page{padding:22px 18px}#chapterText{font-size:17px}
+  .selbar{bottom:12px}
+}
+</style>
+</head>
+<body data-view="reader">
+<header class="top">
+  <div class="logo"><i></i>StudyLight</div>
+  <div class="spacer"></div>
+  <span id="modeChip" class="chip"></span>
+  <button id="usageBtn" class="chip" title="Tokens used by the AI">Tokens today: 0</button>
+</header>
+
+<main>
+  <aside id="library">
+    <label class="drop" id="drop" for="fileInput">
+      <b>Add a file</b><span class="muted small">PDF, Word, TXT or Markdown. Drop it here or tap to choose.</span>
+      <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.markdown" hidden>
+    </label>
+    <div id="uploadStatus" class="muted small" style="margin-top:8px"></div>
+    <div class="side-h">Your files</div>
+    <div id="docList"></div>
+    <div class="side-h" id="chapHead">Chapters</div>
+    <div id="chapterList"></div>
+  </aside>
+
+  <section id="reader">
+    <div class="reader-head" id="readerHead">
+      <button class="nav-btn" id="prevBtn" aria-label="Previous chapter">Back</button>
+      <h2 id="chapterTitle"></h2>
+      <span class="muted small" id="chapterPos"></span>
+      <button class="nav-btn" id="nextBtn" aria-label="Next chapter">Next</button>
+    </div>
+    <div class="reader-scroll" id="readerScroll">
+      <div class="page" id="page"><div id="chapterText"></div></div>
+      <div class="empty hidden" id="emptyState">
+        <h2>Read it, mark it, test yourself</h2>
+        <p class="muted">Add a file, then select text while you read. Mark what you didn't get and StudyLight explains it, then quizzes you on everything you highlighted.</p>
+      </div>
+    </div>
+    <div class="selbar hidden" id="selbar" role="toolbar" aria-label="Highlight selection">
+      <span id="selInfo"></span>
+      <button class="b-hl" id="hlBtn">Highlight</button>
+      <button class="b-conf" id="confBtn">I don't get this</button>
+    </div>
+  </section>
+
+  <aside id="study">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabHl" aria-selected="true">Highlights</button>
+      <button class="tab" role="tab" id="tabQ" aria-selected="false">Quiz</button>
+    </div>
+    <div class="pane" id="hlPane"></div>
+    <div class="pane hidden" id="qPane"></div>
+  </aside>
+</main>
+
+<nav id="mobilenav" aria-label="Sections">
+  <button data-v="library">Files</button>
+  <button data-v="reader" aria-current="true">Read</button>
+  <button data-v="study">Study</button>
+</nav>
+
+<dialog id="usageDialog">
+  <h3 style="font:700 18px var(--serif)">AI token usage</h3>
+  <div id="usageBody"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn sec" id="usageClose">Close</button></div>
+</dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'dataset') Object.assign(e.dataset, v);
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+function toast(msg, kind = 'info', ms = 5000) {
+  const t = h('div', { class: 'toast ' + kind, text: msg });
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), ms);
+}
+// tiny, safe markdown: **bold**, "- " bullets, paragraphs
+function md(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  let html = '', list = false;
+  for (const line of src.split('\n')) {
+    const b = /^\s*[-*•]\s+(.*)$/.exec(line);
+    if (b) { if (!list) { html += '<ul>'; list = true; } html += '<li>' + inl(b[1]) + '</li>'; continue; }
+    if (list) { html += '</ul>'; list = false; }
+    if (line.trim()) html += '<p>' + inl(line) + '</p>';
+  }
+  return html + (list ? '</ul>' : '');
+}
+async function api(path, { method = 'GET', body, form } = {}) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  if (form) opt.body = form;
+  const r = await fetch(path, opt);
+  let data = null;
+  try { data = await r.json(); } catch (_) {}
+  if (!r.ok) {
+    let d = data && data.detail;
+    if (Array.isArray(d)) d = d.map(x => x.msg).join('; ');
+    throw new Error(d || `Something went wrong (${r.status}).`);
+  }
+  return data;
+}
+
+const S = { status: null, docs: [], doc: null, chapter: null, hls: [], questions: [], scope: 'chapter', tab: 'hl', pending: null, busy: {} };
+const TYPE_LABEL = { mcq: 'Multiple choice', true_false: 'True or false', fill_blank: 'Fill in the blank', short_answer: 'Short answer' };
+const chapterHls = () => S.hls.filter(x => x.chapter_id === (S.chapter && S.chapter.id));
+
+/* ------------------------------------------------------------ status/usage */
+function renderStatus() {
+  const st = S.status;
+  const chip = $('#modeChip');
+  chip.className = 'chip ' + (st.live_ai ? 'live' : 'demo');
+  chip.textContent = st.live_ai ? 'Claude is on' : 'Demo mode: no API key';
+  chip.title = st.live_ai ? `Explain: ${st.models.explain}. Questions: ${st.models.questions}. Grading: ${st.models.grading}.`
+    : 'Questions and explanations are made by simple rules. Add ANTHROPIC_API_KEY to use Claude.';
+  $('#usageBtn').textContent = 'Tokens today: ' + st.tokens_today.toLocaleString();
+}
+async function refreshStatus() { S.status = await api('/api/status'); renderStatus(); }
+async function showUsage() {
+  const u = await api('/api/usage');
+  const money = v => v === null || v === undefined ? 'set prices' : '$' + v.toFixed(4);
+  const body = $('#usageBody'); body.replaceChildren();
+  const used = u.today.input_tokens + u.today.output_tokens;
+  body.append(h('p', {}, `Today: ${used.toLocaleString()} tokens in ${u.today.calls} calls (${u.today.input_tokens.toLocaleString()} sent, ${u.today.output_tokens.toLocaleString()} received).`
+    + (u.daily_token_limit ? ` Daily limit: ${u.daily_token_limit.toLocaleString()}.` : ' No daily limit set.')));
+  if (!u.live_ai) body.append(h('p', { class: 'muted' }, 'Demo mode makes no AI calls, so nothing is counted yet.'));
+  if (u.by_operation.length) {
+    body.append(h('table', {},
+      h('thead', {}, h('tr', {}, ...['Job', 'Model', 'Calls', 'Sent', 'Received', 'Cost'].map(x => h('th', { text: x })))),
+      h('tbody', {}, u.by_operation.map(r => h('tr', {}, h('td', { text: r.operation }), h('td', { text: r.model }),
+        h('td', { text: r.calls }), h('td', { text: r.input_tokens.toLocaleString() }),
+        h('td', { text: r.output_tokens.toLocaleString() }), h('td', { text: money(r.cost_usd) }))))));
+    body.append(h('p', { class: 'muted small' }, 'Sent = tokens in your prompt (instructions plus the highlighted text). Received = tokens Claude wrote back. To see costs, add MODEL_PRICES to .env.'));
+  }
+  $('#usageDialog').showModal();
+}
+
+/* ----------------------------------------------------------------- library */
+async function loadDocs() { S.docs = await api('/api/documents'); renderLibrary(); }
+function renderLibrary() {
+  const list = $('#docList'); list.replaceChildren();
+  if (!S.docs.length) list.append(h('p', { class: 'muted small', text: 'Nothing here yet.' }));
+  for (const d of S.docs) {
+    list.append(h('div', { class: 'doc' + (S.doc && S.doc.id === d.id ? ' active' : '') },
+      h('button', { class: 'doc-main', onclick: () => selectDoc(d.id) },
+        h('span', { class: 'doc-title', text: d.title }),
+        h('span', { class: 'doc-meta', text: `${d.chapter_count} chapters, ${d.highlight_count} highlights` })),
+      h('button', { class: 'icon-btn', title: 'Delete file', 'aria-label': 'Delete ' + d.title, onclick: () => deleteDoc(d), text: '✕' })));
+  }
+  const cl = $('#chapterList'); cl.replaceChildren();
+  $('#chapHead').classList.toggle('hidden', !S.doc);
+  if (S.doc) for (const c of S.doc.chapters) {
+    const calm = c.highlight_count - c.confused_count;
+    cl.append(h('button', { class: 'chap' + (S.chapter && S.chapter.id === c.id ? ' active' : ''), onclick: () => { selectChapter(c.id); setView('reader'); } },
+      h('span', { class: 't', text: c.title }),
+      h('span', { class: 'dots', title: `${c.highlight_count} highlights` },
+        calm > 0 ? h('i') : null, c.confused_count > 0 ? h('i', { class: 'p' }) : null)));
+  }
+}
+async function deleteDoc(d) {
+  if (!confirm(`Delete "${d.title}" with all its highlights and questions?`)) return;
+  try {
+    await api('/api/documents/' + d.id, { method: 'DELETE' });
+    if (S.doc && S.doc.id === d.id) { S.doc = null; S.chapter = null; S.hls = []; S.questions = []; }
+    await loadDocs();
+    if (!S.doc && S.docs.length) await selectDoc(S.docs[0].id); else renderAll();
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function upload(file) {
+  if (!file) return;
+  $('#uploadStatus').replaceChildren(h('span', { class: 'spinner' }), ' Reading ' + file.name + '…');
+  try {
+    const fd = new FormData(); fd.append('file', file);
+    const doc = await api('/api/documents', { method: 'POST', form: fd });
+    await loadDocs(); await selectDoc(doc.id); setView('reader');
+    toast(`Added "${doc.title}" with ${doc.chapters.length} chapter${doc.chapters.length === 1 ? '' : 's'}.`);
+  } catch (e) { toast(e.message, 'error', 8000); }
+  $('#uploadStatus').textContent = '';
+  $('#fileInput').value = '';
+}
+
+async function selectDoc(id) {
+  S.doc = await api('/api/documents/' + id);
+  S.chapter = null;
+  const [hls, qs] = await Promise.all([api(`/api/documents/${id}/highlights`), api(`/api/questions?document_id=${id}`)]);
+  S.hls = hls; S.questions = qs;
+  try { localStorage.setItem('sl.doc', id); } catch (_) {}
+  let cid = S.doc.chapters[0] && S.doc.chapters[0].id;
+  try { const saved = +localStorage.getItem('sl.ch.' + id); if (S.doc.chapters.some(c => c.id === saved)) cid = saved; } catch (_) {}
+  if (cid) await selectChapter(cid); else renderAll();
+}
+async function selectChapter(id) {
+  S.chapter = await api('/api/chapters/' + id);
+  try { localStorage.setItem('sl.ch.' + S.chapter.document_id, id); } catch (_) {}
+  setPending(null);
+  renderAll();
+  $('#readerScroll').scrollTop = 0;
+}
+async function refreshDoc() {
+  const id = S.doc.id;
+  const [doc, hls] = await Promise.all([api('/api/documents/' + id), api(`/api/documents/${id}/highlights`)]);
+  S.doc = doc; S.hls = hls;
+  loadDocs();
+}
+async function refreshQuestions() { S.questions = await api(`/api/questions?document_id=${S.doc.id}`); }
+
+/* ------------------------------------------------------------------ reader */
+function renderReader() {
+  const has = !!S.chapter;
+  $('#readerHead').classList.toggle('hidden', !has);
+  $('#page').classList.toggle('hidden', !has);
+  $('#emptyState').classList.toggle('hidden', has);
+  if (!has) return;
+  $('#chapterTitle').textContent = S.chapter.title;
+  $('#chapterPos').textContent = `${S.chapter.position} of ${S.chapter.total}`;
+  $('#prevBtn').disabled = !S.chapter.prev_id; $('#nextBtn').disabled = !S.chapter.next_id;
+  const text = S.chapter.text, frag = document.createDocumentFragment();
+  let pos = 0;
+  for (const hl of [...chapterHls()].sort((a, b) => a.start - b.start)) {
+    if (hl.start < pos) continue;
+    if (hl.start > pos) frag.append(document.createTextNode(text.slice(pos, hl.start)));
+    const m = h('mark', { class: 'hl' + (hl.confused ? ' confused' : ''), dataset: { id: hl.id }, tabindex: '0', title: 'Show in Highlights' });
+    m.textContent = text.slice(hl.start, hl.end);
+    frag.append(m); pos = hl.end;
+  }
+  if (pos < text.length) frag.append(document.createTextNode(text.slice(pos)));
+  $('#chapterText').replaceChildren(frag);
+}
+
+let barActive = false;
+function setPending(p) {
+  S.pending = p;
+  $('#selbar').classList.toggle('hidden', !p);
+  if (p) $('#selInfo').textContent = `${p.words} word${p.words === 1 ? '' : 's'} selected`;
+}
+function onSelectionChange() {
+  const box = $('#chapterText'), sel = getSelection();
+  if (!S.chapter || !sel.rangeCount || sel.isCollapsed) { if (!barActive) setPending(null); return; }
+  const r = sel.getRangeAt(0);
+  if (!box.contains(r.startContainer) || !box.contains(r.endContainer)) { if (!barActive) setPending(null); return; }
+  const pre = document.createRange(); pre.selectNodeContents(box); pre.setEnd(r.startContainer, r.startOffset);
+  const start = pre.toString().length, len = r.toString().length;
+  const words = (S.chapter.text.slice(start, start + len).trim().match(/\S+/g) || []).length;
+  setPending(words ? { start, end: start + len, words } : null);
+}
+async function addHighlight(confused) {
+  const p = S.pending; if (!p) return;
+  try {
+    const hl = await api('/api/highlights', { method: 'POST', body: { chapter_id: S.chapter.id, start: p.start, end: p.end, confused } });
+    getSelection().removeAllRanges(); setPending(null);
+    await refreshDoc(); renderAll();
+    if (confused) explain(hl.id);
+  } catch (e) { toast(e.message, 'error'); }
+}
+function setView(v) {
+  document.body.dataset.view = v;
+  document.querySelectorAll('#mobilenav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.v === v));
+}
+function setTab(t) {
+  S.tab = t;
+  $('#tabHl').setAttribute('aria-selected', t === 'hl'); $('#tabQ').setAttribute('aria-selected', t === 'q');
+  $('#hlPane').classList.toggle('hidden', t !== 'hl'); $('#qPane').classList.toggle('hidden', t !== 'q');
+}
+function jumpTo(hl) {
+  const go = () => {
+    const m = document.querySelector(`mark[data-id="${hl.id}"]`);
+    if (m) { setView('reader'); m.scrollIntoView({ block: 'center', behavior: 'smooth' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1600); }
+  };
+  if (S.chapter && S.chapter.id === hl.chapter_id) go();
+  else selectChapter(hl.chapter_id).then(() => setTimeout(go, 50));
+}
+
+/* -------------------------------------------------------------- highlights */
+async function explain(id, force = false) {
+  S.busy['e' + id] = true; renderHighlights();
+  try {
+    const r = await api(`/api/highlights/${id}/explain?force=${force}`, { method: 'POST' });
+    const hl = S.hls.find(x => x.id === id);
+    if (hl) { hl.explanation = r.explanation; hl.confused = true; }
+    await refreshDoc();
+  } catch (e) { toast(e.message, 'error', 8000); }
+  delete S.busy['e' + id]; renderAll();
+}
+async function setConfused(hl, v) {
+  try { await api('/api/highlights/' + hl.id, { method: 'PATCH', body: { confused: v } }); await refreshDoc(); renderAll(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function removeHighlight(hl) {
+  if (!confirm('Delete this highlight and its questions?')) return;
+  try { await api('/api/highlights/' + hl.id, { method: 'DELETE' }); await refreshDoc(); await refreshQuestions(); renderAll(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+function hlCard(hl) {
+  const busy = S.busy['e' + hl.id];
+  const snippet = h('button', { class: 'snippet', title: 'Show in the text', onclick: () => jumpTo(hl) }, h('span', { class: 'snippet-text', text: hl.text }));
+  return h('article', { class: 'card hlcard' + (hl.confused ? ' confused' : ''), id: 'hl-' + hl.id },
+    snippet,
+    h('div', { class: 'meta' },
+      h('span', { text: `${hl.words} words, ${hl.level}` }),
+      hl.confused ? h('span', { class: 'chip warn', text: 'Needs explanation' }) : null,
+      hl.question_count ? h('span', { class: 'chip', text: hl.question_count === 1 ? '1 question' : `${hl.question_count} questions` }) : null),
+    busy ? h('div', { class: 'explaining' }, h('span', { class: 'spinner' }), 'Writing an explanation…') : null,
+    hl.explanation && !busy ? h('div', { class: 'explain', html: md(hl.explanation) }) : null,
+    h('div', { class: 'actions' },
+      hl.confused
+        ? h('button', { class: 'link', disabled: !!busy, onclick: () => explain(hl.id, !!hl.explanation) }, hl.explanation ? 'Explain again' : 'Explain')
+        : h('button', { class: 'link', onclick: () => explain(hl.id) }, "I don't get this"),
+      hl.confused ? h('button', { class: 'link', onclick: () => setConfused(hl, false) }, 'I understand now') : null,
+      h('button', { class: 'link danger', onclick: () => removeHighlight(hl) }, 'Delete')));
+}
+function renderHighlights() {
+  const box = $('#hlPane'); box.replaceChildren();
+  if (!S.doc) { box.append(h('p', { class: 'muted', text: 'Add a file to start highlighting.' })); return; }
+  if (!S.hls.length) { box.append(h('p', { class: 'muted', text: 'Nothing highlighted yet. Select text in the reader, then choose Highlight, or I don\'t get this to get an explanation.' })); return; }
+  const groups = new Map();
+  for (const hl of S.hls) {
+    if (!groups.has(hl.chapter_id)) groups.set(hl.chapter_id, { title: hl.chapter_title, pos: hl.chapter_position, items: [] });
+    groups.get(hl.chapter_id).items.push(hl);
+  }
+  for (const [, g] of [...groups].sort((a, b) => a[1].pos - b[1].pos)) {
+    box.append(h('section', { class: 'group' },
+      h('div', { class: 'group-head' }, h('h3', { text: g.title }), h('span', { class: 'chip', text: String(g.items.length) })),
+      g.items.map(hlCard)));
+  }
+}
+
+/* -------------------------------------------------------------------- quiz */
+async function generateQuiz() {
+  S.busy.gen = true; renderQuiz();
+  try {
+    const body = S.scope === 'chapter' ? { chapter_id: S.chapter.id } : { document_id: S.doc.id };
+    const r = await api('/api/questions/generate', { method: 'POST', body });
+    await Promise.all([refreshQuestions(), refreshDoc(), refreshStatus()]);
+    if (r.created) toast(`Made ${r.created} question${r.created === 1 ? '' : 's'}.`);
+    else if (!r.skipped) toast('There is nothing highlighted to quiz on yet.');
+    if (r.failed) toast(`${r.failed} highlight${r.failed === 1 ? '' : 's'} could not get a question. Try Generate again.`, 'error');
+    if (r.truncated) toast('That was the first 30 highlights. Generate again for the rest.');
+    if (r.warning) toast(r.warning, 'error', 8000);
+  } catch (e) { toast(e.message, 'error', 8000); await refreshStatus().catch(() => {}); }
+  delete S.busy.gen; renderAll();
+}
+async function submitAnswer(q, value) {
+  if (!String(value).trim()) { toast('Type an answer first.'); return; }
+  S.busy['q' + q.id] = true; renderQuiz();
+  try {
+    const r = await api(`/api/questions/${q.id}/answer`, { method: 'POST', body: { answer: String(value) } });
+    q.attempt = { user_answer: String(value), score: r.score, verdict: r.verdict, feedback: r.feedback };
+    q.answer = r.answer; q.explanation = r.explanation; q.source_text = r.source_text; q.retry = false;
+    refreshStatus().catch(() => {});
+  } catch (e) { toast(e.message, 'error', 8000); }
+  delete S.busy['q' + q.id]; renderQuiz();
+}
+function qBody(q) {
+  const done = q.attempt && !q.retry, busy = S.busy['q' + q.id];
+  if (busy) return h('div', { class: 'explaining' }, h('span', { class: 'spinner' }), q.type === 'short_answer' ? 'Grading your answer…' : 'Checking…');
+  if (q.type === 'mcq') {
+    return h('div', { class: 'opts' }, q.options.map(o => {
+      let cls = 'opt';
+      if (done) { if (o === q.answer) cls += ' right'; else if (o === q.attempt.user_answer) cls += ' wrong'; }
+      return h('button', { class: cls, disabled: done, onclick: () => submitAnswer(q, o), text: o });
+    }));
+  }
+  if (q.type === 'true_false') {
+    return h('div', { class: 'tf' }, ['true', 'false'].map(v => {
+      let cls = 'opt';
+      if (done) { if (v === q.answer) cls += ' right'; else if (v === q.attempt.user_answer) cls += ' wrong'; }
+      return h('button', { class: cls, disabled: done, onclick: () => submitAnswer(q, v), text: v === 'true' ? 'True' : 'False' });
+    }));
+  }
+  if (done) return h('div', { class: 'muted small' }, 'Your answer: ' + q.attempt.user_answer);
+  if (q.type === 'fill_blank') {
+    const inp = h('input', { type: 'text', placeholder: 'Type the missing word', 'aria-label': 'Answer', autocomplete: 'off' });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') submitAnswer(q, inp.value); });
+    return h('div', { class: 'row' }, inp, h('button', { class: 'btn', onclick: () => submitAnswer(q, inp.value) }, 'Check'));
+  }
+  const ta = h('textarea', { placeholder: 'Write your answer in a sentence or two', 'aria-label': 'Answer' });
+  return h('div', {}, ta, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => submitAnswer(q, ta.value) }, 'Check my answer')));
+}
+function qCard(q) {
+  const done = q.attempt && !q.retry;
+  const label = { correct: 'Correct', partial: 'Partly right', incorrect: 'Not quite' };
+  return h('article', { class: 'card qcard' + (done ? ' ' + q.attempt.verdict : ''), id: 'q-' + q.id },
+    h('div', { class: 'meta', style: 'margin-top:0' }, h('span', { class: 'chip', text: TYPE_LABEL[q.type] }), h('span', { text: q.difficulty })),
+    h('div', { class: 'qtext', text: q.question }),
+    qBody(q),
+    done ? h('div', { class: 'result ' + q.attempt.verdict },
+      h('b', { text: label[q.attempt.verdict] }),
+      q.attempt.feedback ? h('div', { text: q.attempt.feedback }) : null,
+      (q.type === 'fill_blank' || q.type === 'short_answer') && q.attempt.verdict !== 'correct'
+        ? h('div', { class: 'ans' }, h('strong', {}, 'Answer: '), q.answer) : null,
+      q.explanation ? h('div', { class: 'ans', text: q.explanation }) : null,
+      h('div', { class: 'actions' },
+        h('button', { class: 'link', onclick: () => { q.retry = true; renderQuiz(); } }, 'Try again'),
+        h('button', { class: 'link', onclick: () => { const hl = S.hls.find(x => x.id === q.highlight_id); if (hl) jumpTo(hl); } }, 'See it in the text'))) : null);
+}
+function renderQuiz() {
+  const box = $('#qPane'); box.replaceChildren();
+  if (!S.doc || !S.chapter) { box.append(h('p', { class: 'muted', text: 'Add a file and highlight something first.' })); return; }
+  const inScope = x => S.scope === 'doc' || x.chapter_id === S.chapter.id;
+  const need = S.hls.filter(x => inScope(x) && x.question_count === 0).length;
+  const qs = S.questions.filter(inScope);
+  const answered = qs.filter(q => q.attempt), pts = answered.reduce((a, q) => a + q.attempt.score, 0);
+  box.append(h('div', { class: 'genbox' },
+    h('div', {}, h('div', { class: 'seg', role: 'group', 'aria-label': 'Quiz scope' },
+      h('button', { 'aria-pressed': S.scope === 'chapter', onclick: () => { S.scope = 'chapter'; renderQuiz(); } }, 'This chapter'),
+      h('button', { 'aria-pressed': S.scope === 'doc', onclick: () => { S.scope = 'doc'; renderQuiz(); } }, 'Whole file'))),
+    h('button', { class: 'btn', disabled: !need || S.busy.gen, onclick: generateQuiz },
+      S.busy.gen ? 'Writing questions…' : need ? `Make questions for ${need} highlight${need === 1 ? '' : 's'}` : 'Every highlight has a question'),
+    h('div', { class: 'muted small' }, 'Short highlights get quick true/false or fill-in questions. Long, dense ones get short-answer questions.'),
+    qs.length ? h('div', { class: 'score', text: `Answered ${answered.length} of ${qs.length}. Score: ${pts % 1 ? pts.toFixed(1) : pts}.` }) : null));
+  if (!qs.length) { box.append(h('p', { class: 'muted', text: 'No questions yet.' })); return; }
+  let last = null;
+  for (const q of qs) {
+    if (S.scope === 'doc' && q.chapter_id !== last) { box.append(h('h3', { style: 'font:700 15px var(--serif);margin:16px 0 8px', text: q.chapter_title })); last = q.chapter_id; }
+    box.append(qCard(q));
+  }
+}
+
+function renderAll() { renderLibrary(); renderReader(); renderHighlights(); renderQuiz(); }
+
+/* -------------------------------------------------------------------- init */
+function wire() {
+  $('#fileInput').addEventListener('change', e => upload(e.target.files[0]));
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => upload(e.dataTransfer.files[0]));
+  $('#prevBtn').onclick = () => S.chapter.prev_id && selectChapter(S.chapter.prev_id).then(() => renderLibrary());
+  $('#nextBtn').onclick = () => S.chapter.next_id && selectChapter(S.chapter.next_id).then(() => renderLibrary());
+  document.addEventListener('selectionchange', onSelectionChange);
+  const bar = $('#selbar');
+  bar.addEventListener('pointerdown', () => { barActive = true; });
+  bar.addEventListener('pointerup', () => setTimeout(() => { barActive = false; }, 400));
+  bar.addEventListener('mousedown', e => e.preventDefault());
+  $('#hlBtn').onclick = () => addHighlight(false);
+  $('#confBtn').onclick = () => addHighlight(true);
+  $('#chapterText').addEventListener('click', e => {
+    const m = e.target.closest && e.target.closest('mark.hl');
+    if (!m || !getSelection().isCollapsed) return;
+    const hl = S.hls.find(x => x.id === +m.dataset.id); if (!hl) return;
+    setTab('hl'); setView('study');
+    const card = document.getElementById('hl-' + hl.id);
+    if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); card.animate([{ outline: '3px solid var(--accent)' }, { outline: '3px solid transparent' }], { duration: 1400 }); }
+  });
+  $('#tabHl').onclick = () => setTab('hl'); $('#tabQ').onclick = () => setTab('q');
+  document.querySelectorAll('#mobilenav button').forEach(b => b.onclick = () => setView(b.dataset.v));
+  $('#usageBtn').onclick = () => showUsage().catch(e => toast(e.message, 'error'));
+  $('#usageClose').onclick = () => $('#usageDialog').close();
+}
+async function init() {
+  wire();
+  try {
+    await refreshStatus(); await loadDocs();
+    let id = null; try { id = +localStorage.getItem('sl.doc'); } catch (_) {}
+    const pick = S.docs.find(d => d.id === id) || S.docs[0];
+    if (pick) await selectDoc(pick.id); else renderAll();
+  } catch (e) { toast(e.message, 'error', 10000); renderAll(); }
+}
+init();
+})();
+</script>
+</body>
+</html>

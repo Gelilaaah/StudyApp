@@ -1,0 +1,6 @@
+.env
+*.db
+__pycache__/
+ai_backup.py
+patch.py
+patch2.py
