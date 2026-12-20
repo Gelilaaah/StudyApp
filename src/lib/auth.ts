@@ -8,7 +8,7 @@
 
 import type { UserProfile } from "./types";
 
-const TOKEN_KEY = "token";
+const TOKEN_KEY = "studyflow_token";
 const USER_KEY = "user";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
@@ -19,6 +19,13 @@ export function getToken(): string | null {
   } catch {
     return null;
   }
+}
+
+// True when the session cookie exists. This is the same signal the server
+// checks, so the client guard and the server guard can never disagree.
+export function hasSession(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie.split("; ").some((c) => c.startsWith(`${TOKEN_KEY}=`) && c.length > TOKEN_KEY.length + 1);
 }
 
 export function getStoredUser(): UserProfile | null {

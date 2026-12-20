@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { authService } from "@/lib/api/services";
+import { clearSession } from "@/lib/auth";
 import {
   LayoutDashboard,
   FolderOpen,
@@ -54,12 +56,16 @@ function NavGroup({ label, links, pathname }: { label: string; links: typeof wor
 export default function DashboardSidebar() {
   const pathname = usePathname();
 
-  const handleLogout = () => {
-    // Backend hook: call POST /auth/logout here later.
+  const router = useRouter();
+
+  async function handleLogout() {
     try {
-      window.localStorage.removeItem("token");
+      await authService.logout();
     } catch {}
-  };
+    clearSession();
+    router.replace("/login");
+    router.refresh();
+  }
 
   return (
     <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-5 py-6">

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, Bell, ChevronDown, LogOut, Settings, Upload, User } from "lucide-react";
-import { userService } from "@/lib/api/services";
+import { authService, userService } from "@/lib/api/services";
+import { clearSession } from "@/lib/auth";
 import { useAsync } from "@/hooks/useAsync";
 
 const titles: Record<string, string> = {
@@ -42,12 +43,11 @@ export default function DashboardHeader() {
   async function handleLogout() {
     setOpen(false);
     try {
-      await userService.logout();
+      await authService.logout();
     } catch {}
-    try {
-      window.localStorage.removeItem("token");
-    } catch {}
-    router.push("/login");
+    clearSession();
+    router.replace("/login");
+    router.refresh();
   }
 
   const initials =
