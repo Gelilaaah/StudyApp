@@ -1,101 +1,101 @@
-
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FileText, Trash2, Upload } from "lucide-react";
+import { documentService } from "@/lib/api/services";
+import { useAsync } from "@/hooks/useAsync";
+import { Button, Card, Empty, ErrorBox, Loading, PageHeader } from "../../../Component/dashboard/ui";
 
-import DocumentsHeader from "@/Component/dashboard/documents/DocumentsHeader";
-import DocumentStats from "@/Component/dashboard/documents/DocumentStats";
-import DocumentUpload from "@/Component/dashboard/documents/DocumentUpload";
-import DocumentList, {
-  Document,
-} from "@/Component/dashboard/documents/DocumentList";
+const ACCEPTED = ".pdf,.ppt,.pptx,.doc,.docx";
+const MAX_MB = 50; // keep in sync with backend validation
 
-const initialDocuments: Document[] = [
-  {
-    id: "1",
-    name: "Software Engineering.pdf",
-    format: "PDF",
-    size: "4.2 MB",
-    uploadedAt: "Dec 18, 2026",
-    status: "Processed",
-  },
-  {
-    id: "2",
-    name: "Artificial Intelligence.pptx",
-    format: "PPTX",
-    size: "2.8 MB",
-    uploadedAt: "Dec 19, 2026",
-    status: "Processing",
-  },
-  {
-    id: "3",
-    name: "Database Systems.docx",
-    format: "DOCX",
-    size: "1.5 MB",
-    uploadedAt: "Dec 20, 2026",
-    status: "Processed",
-  },
-];
+const statusStyle: Record<string, string> = {
+  ready: "bg-green-50 text-green-700",
+  processing: "bg-amber-50 text-amber-700",
+  uploaded: "bg-slate-100 text-slate-600",
+  failed: "bg-red-50 text-red-700",
+};
+
+const formatSize = (b: number) => `${(b / 1_000_000).toFixed(1)} MB`;
 
 export default function DocumentsPage() {
-  const [documents, setDocuments] =
-    useState<Document[]>(initialDocuments);
+  const { data, loading, error, refresh } = useAsync(() => documentService.list());
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const [showUpload, setShowUpload] = useState(false);
+  async function handleFile(file?: File) {
+    if (!file) return;
+    setUploadError(null);
 
-  const handleUpload = (files: File[]) => {
-    const newDocuments: Document[] = files.map((file) => ({
-      id: crypto.randomUUID(),
-      name: file.name,
-      format: file.name.split(".").pop()?.toUpperCase() || "",
-      size: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
-      uploadedAt: new Date().toLocaleDateString(),
-      status: "Processing",
-    }));
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!ACCEPTED.includes(`.${ext}`)) {
+      setUploadError("Unsupported format. Please upload a PDF, PowerPoint, or Word file.");
+      return;
+    }
+    if (file.size > MAX_MB * 1_000_000) {
+      setUploadError(`File is too large. Maximum size is ${MAX_MB} MB.`);
+      return;
+    }
 
-    setDocuments((prev) => [...newDocuments, ...prev]);
-    setShowUpload(false);
-  };
+    setUploading(true);
+    try {
+      await documentService.upload(file);
+      await refresh();
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
 
-  const handleDelete = (id: string) => {
-    setDocuments((prev) =>
-      prev.filter((document) => document.id !== id)
-    );
-  };
-
-  const handleOpen = (id: string) => {
-    console.log("Opening document:", id);
-  };
-
-  const processed = documents.filter(
-    (doc) => doc.status === "Processed"
-  ).length;
-
-  const processing = documents.filter(
-    (doc) => doc.status === "Processing"
-  ).length;
+  async function handleDelete(id: string) {
+    if (!confirm("Delete this document and all of its highlights?")) return;
+    await documentService.remove(id);
+    refresh();
+  }
 
   return (
-    <div className="space-y-8">
-      <DocumentsHeader
-        onUpload={() => setShowUpload(!showUpload)}
+    <>
+      <PageHeader
+        title="My Documents"
+        subtitle="Upload PDF, PowerPoint, or Word files to start highlighting."
+        action={
+          <>
+            <input ref={inputRef} type="file" accept={ACCEPTED} hidden onChange={(e) => handleFile(e.target.files?.[0])} />
+            <Button onClick={() => inputRef.current?.click()} disabled={uploading}>
+              <Upload size={16} />
+              {uploading ? "Uploading…" : "Upload document"}
+            </Button>
+          </>
+        }
       />
 
-      {showUpload && (
-        <DocumentUpload onUpload={handleUpload} />
-      )}
+      {uploadError && <div className="mb-4"><ErrorBox message={uploadError} /></div>}
+      {error && <ErrorBox message={error} onRetry={refresh} />}
+      {loading && <Loading />}
+      {data && data.length === 0 && <Empty message="No documents yet. Upload your first file to get started." />}
 
-      <DocumentStats
-        total={documents.length}
-        processed={processed}
-        processing={processing}
-      />
-
-      <DocumentList
-        documents={documents}
-        onOpen={handleOpen}
-        onDelete={handleDelete}
-      />
-    </div>
+      <div className="space-y-3">
+        {data?.map((d) => (
+          <Card key={d.id} className="flex items-center gap-4">
+            <div className="rounded-xl bg-[#E8EEFF] p-3 text-[#001969]">
+              <FileText size={22} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-slate-800">{d.title}</p>
+              <p className="text-xs text-slate-500">
+                {d.format.toUpperCase()} · {formatSize(d.sizeBytes)} · {d.highlightCount} highlights · {d.chapterCount} chapters
+              </p>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyle[d.status]}`}>{d.status}</span>
+            <button onClick={() => handleDelete(d.id)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Delete document">
+              <Trash2 size={18} />
+            </button>
+          </Card>
+        ))}
+      </div>
+    </>
   );
 }

@@ -6,6 +6,8 @@
 // Every service (documents, highlights, ...) already calls these helpers,
 // so no page needs to change.
 
+import { clearSession, getToken } from "../auth";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
 export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
 
@@ -16,8 +18,7 @@ export class ApiError extends Error {
 }
 
 function authHeaders(): Record<string, string> {
-  if (typeof window === "undefined") return {};
-  const token = window.localStorage.getItem("token");
+  const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -31,6 +32,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       ...init.headers,
     },
   });
+
+  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
+    // Session expired or invalid: clear it and send the user to log in again.
+    clearSession();
+    window.location.href = "/login";
+  }
 
   if (!res.ok) {
     let message = res.statusText;

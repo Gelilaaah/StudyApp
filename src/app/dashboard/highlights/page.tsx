@@ -1,107 +1,106 @@
-
 "use client";
 
 import { useState } from "react";
-
-import HighlightsHeader from "@/Component/dashboard/highlights/HighlightsHeader";
-import HighlightList, {
-  Highlight,
-} from "@/Component/dashboard/highlights/HighlightList";
-import EditHighlight from "@/Component/dashboard/highlights/EditHighlight";
-
-const initialHighlights: Highlight[] = [
-  {
-    id: "1",
-    text: "Software engineering is a systematic, disciplined, and measurable approach to the development, operation, and maintenance of software.",
-    documentName: "Software Engineering.pdf",
-    chapter: "Chapter One",
-    location: "Page 12",
-    createdAt: "Dec 18, 2026",
-  },
-  {
-    id: "2",
-    text: "Artificial Intelligence is the simulation of human intelligence processes by machines, especially computer systems.",
-    documentName: "Artificial Intelligence.pptx",
-    chapter: "Introduction to AI",
-    location: "Slide 8",
-    createdAt: "Dec 19, 2026",
-  },
-  {
-    id: "3",
-    text: "A database is an organized collection of structured information or data, typically stored electronically.",
-    documentName: "Database Systems.docx",
-    chapter: "Chapter Two",
-    location: "Page 24",
-    createdAt: "Dec 20, 2026",
-  },
-];
+import { Check, Pencil, Search, Trash2, X } from "lucide-react";
+import { documentService, highlightService } from "@/lib/api/services";
+import { useAsync } from "@/hooks/useAsync";
+import { Card, Empty, ErrorBox, Loading, PageHeader } from "../../../Component/dashboard/ui";
+import type { Highlight } from "@/lib/types";
 
 export default function HighlightsPage() {
-  const [highlights, setHighlights] =
-    useState<Highlight[]>(initialHighlights);
+  const [search, setSearch] = useState("");
+  const [documentId, setDocumentId] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
 
-  const [editingHighlight, setEditingHighlight] =
-    useState<Highlight | null>(null);
+  const docs = useAsync(() => documentService.list());
+  const { data, loading, error, refresh } = useAsync(
+    () => highlightService.list({ search: search || undefined, documentId: documentId || undefined }),
+    [search, documentId]
+  );
 
-  const handleEdit = (highlight: Highlight) => {
-    setEditingHighlight(highlight);
-  };
+  async function saveEdit(h: Highlight) {
+    await highlightService.update(h.id, { text: draft });
+    setEditingId(null);
+    refresh();
+  }
 
-  const handleSave = (updatedText: string) => {
-    if (!editingHighlight) return;
-
-    setHighlights((prev) =>
-      prev.map((highlight) =>
-        highlight.id === editingHighlight.id
-          ? { ...highlight, text: updatedText }
-          : highlight
-      )
-    );
-
-    setEditingHighlight(null);
-  };
-
-  const handleDelete = (id: string) => {
-    setHighlights((prev) =>
-      prev.filter((highlight) => highlight.id !== id)
-    );
-  };
-
-  const handleOpen = (highlight: Highlight) => {
-    console.log("Open original document:", highlight.documentName);
-  };
+  async function remove(id: string) {
+    if (!confirm("Delete this highlight?")) return;
+    await highlightService.remove(id);
+    refresh();
+  }
 
   return (
-    <div className="space-y-8">
-      <HighlightsHeader />
+    <>
+      <PageHeader title="My Highlights" subtitle="View, edit, and organize everything you've highlighted." />
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-[#001969]">
-            {highlights.length} Saved Highlights
-          </h2>
-          <p className="text-sm text-gray-500">
-            Your important extracted information.
-          </p>
-        </div>
-      </div>
-
-      <HighlightList
-        highlights={highlights}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onOpen={handleOpen}
-      />
-
-      {editingHighlight && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <EditHighlight
-            highlight={editingHighlight}
-            onSave={handleSave}
-            onCancel={() => setEditingHighlight(null)}
+      <div className="mb-6 flex flex-wrap gap-3">
+        <div className="relative min-w-[240px] flex-1">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search highlights…"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#001969]"
           />
         </div>
-      )}
-    </div>
+        <select
+          value={documentId}
+          onChange={(e) => setDocumentId(e.target.value)}
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#001969]"
+        >
+          <option value="">All documents</option>
+          {docs.data?.map((d) => (
+            <option key={d.id} value={d.id}>{d.title}</option>
+          ))}
+        </select>
+      </div>
+
+      {error && <ErrorBox message={error} onRetry={refresh} />}
+      {loading && <Loading />}
+      {data && data.length === 0 && <Empty message="No highlights match your filters." />}
+
+      <div className="space-y-3">
+        {data?.map((h) => (
+          <Card key={h.id}>
+            <div className="flex gap-4">
+              <div className="w-1.5 shrink-0 rounded-full" style={{ backgroundColor: h.color }} />
+              <div className="min-w-0 flex-1">
+                {editingId === h.id ? (
+                  <textarea
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-lg border border-slate-300 p-2 text-sm outline-none focus:border-[#001969]"
+                  />
+                ) : (
+                  <p className="text-sm leading-relaxed text-slate-800">{h.text}</p>
+                )}
+                {h.note && <p className="mt-2 text-xs italic text-slate-500">Note: {h.note}</p>}
+                <p className="mt-2 text-xs text-slate-500">
+                  {h.documentTitle}
+                  {h.chapterTitle && ` · ${h.chapterTitle}`} · p. {h.pageOrSlide} ·{" "}
+                  <span className="capitalize">{h.source}</span>
+                </p>
+              </div>
+              <div className="flex shrink-0 items-start gap-1">
+                {editingId === h.id ? (
+                  <>
+                    <button onClick={() => saveEdit(h)} className="rounded-lg p-2 text-green-600 hover:bg-green-50" aria-label="Save"><Check size={17} /></button>
+                    <button onClick={() => setEditingId(null)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-50" aria-label="Cancel"><X size={17} /></button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => { setEditingId(h.id); setDraft(h.text); }} className="rounded-lg p-2 text-slate-400 hover:bg-slate-50 hover:text-[#001969]" aria-label="Edit"><Pencil size={17} /></button>
+                    <button onClick={() => remove(h.id)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Delete"><Trash2 size={17} /></button>
+                  </>
+                )}
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </>
   );
 }

@@ -4,6 +4,7 @@
 // When the backend is ready, flip NEXT_PUBLIC_USE_MOCKS=false. Nothing else changes.
 
 import { api, delay, USE_MOCKS } from "./client";
+import { getStoredUser } from "../auth";
 import {
   mockChapters,
   mockDocuments,
@@ -16,15 +17,19 @@ import {
 import type {
   AiRequest,
   AiResponse,
+  AuthResponse,
   Chapter,
   DashboardStats,
   Flashcard,
   Highlight,
   HighlightFilters,
+  LoginInput,
   QuizQuestion,
+  RegisterInput,
   StudyDocument,
   StudyMaterial,
   UploadResult,
+  UserProfile,
   UserSettings,
 } from "../types";
 
@@ -32,6 +37,83 @@ import type {
 let docs = [...mockDocuments];
 let highlights = [...mockHighlights];
 let settings = { ...mockSettings };
+
+/* ---------------- Authentication ---------------- */
+// Mock accounts live in this browser's localStorage so you can test the full
+// register -> login -> dashboard flow without a backend.
+// Demo account that always exists in mock mode:
+//   demo@studyflow.com / password123
+type StoredUser = UserProfile & { password: string };
+
+const DEMO_USER: StoredUser = {
+  id: "demo",
+  name: "Demo Student",
+  email: "demo@studyflow.com",
+  password: "password123",
+};
+const USERS_KEY = "mock_users";
+
+function readMockUsers(): StoredUser[] {
+  try {
+    const raw = window.localStorage.getItem(USERS_KEY);
+    const list: StoredUser[] = raw ? JSON.parse(raw) : [];
+    return [DEMO_USER, ...list.filter((u) => u.email !== DEMO_USER.email)];
+  } catch {
+    return [DEMO_USER];
+  }
+}
+
+function toProfile({ password: _password, ...profile }: StoredUser): UserProfile {
+  return profile;
+}
+
+export const authService = {
+  // POST /auth/login   body: { email, password }   ->   { token, user }
+  async login(input: LoginInput): Promise<AuthResponse> {
+    if (USE_MOCKS) {
+      await delay(600);
+      const email = input.email.trim().toLowerCase();
+      const user = readMockUsers().find((u) => u.email === email && u.password === input.password);
+      if (!user) throw new Error("Incorrect email or password.");
+      return { token: `mock-token-${user.id}`, user: toProfile(user) };
+    }
+    return api.post<AuthResponse>("/auth/login", input);
+  },
+
+  // POST /auth/register   body: { name, email, password }   ->   { token, user }
+  async register(input: RegisterInput): Promise<AuthResponse> {
+    if (USE_MOCKS) {
+      await delay(700);
+      const email = input.email.trim().toLowerCase();
+      const users = readMockUsers();
+      if (users.some((u) => u.email === email)) {
+        throw new Error("An account with this email already exists.");
+      }
+      const user: StoredUser = { id: `u${Date.now()}`, name: input.name.trim(), email, password: input.password };
+      window.localStorage.setItem(USERS_KEY, JSON.stringify([...users.filter((u) => u.id !== "demo"), user]));
+      return { token: `mock-token-${user.id}`, user: toProfile(user) };
+    }
+    return api.post<AuthResponse>("/auth/register", input);
+  },
+
+  // POST /auth/logout
+  async logout(): Promise<void> {
+    if (USE_MOCKS) return;
+    await api.post("/auth/logout");
+  },
+};
+
+/* ---------------- Current user (header profile) ---------------- */
+export const userService = {
+  // GET /auth/me
+  async me(): Promise<UserProfile> {
+    if (USE_MOCKS) {
+      await delay(200);
+      return getStoredUser() ?? { id: "demo", name: DEMO_USER.name, email: DEMO_USER.email };
+    }
+    return api.get<UserProfile>("/auth/me");
+  },
+};
 
 /* ---------------- Dashboard overview ---------------- */
 export const dashboardService = {

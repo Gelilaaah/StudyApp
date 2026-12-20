@@ -1,102 +1,146 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Search,
-  Bell,
-  ChevronDown,
-  UserRound,
-  Settings,
-  LogOut,
-} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft, Bell, ChevronDown, LogOut, Settings, Upload, User } from "lucide-react";
+import { userService } from "@/lib/api/services";
+import { useAsync } from "@/hooks/useAsync";
+
+const titles: Record<string, string> = {
+  "/dashboard": "Dashboard",
+  "/dashboard/documents": "My Documents",
+  "/dashboard/highlights": "My Highlights",
+  "/dashboard/chapters": "Chapter Review",
+  "/dashboard/ai-assistant": "AI Study Assistant",
+  "/dashboard/study-materials": "Flashcards & Quizzes",
+  "/dashboard/settings": "Settings",
+};
 
 export default function DashboardHeader() {
-  const [showProfile, setShowProfile] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data: user } = useAsync(() => userService.me());
+
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Close the profile menu when clicking outside or pressing Escape.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  async function handleLogout() {
+    setOpen(false);
+    try {
+      await userService.logout();
+    } catch {}
+    try {
+      window.localStorage.removeItem("token");
+    } catch {}
+    router.push("/login");
+  }
+
+  const initials =
+    user?.name
+      .split(" ")
+      .map((p) => p[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() ?? "";
 
   return (
-    <header className="w-full bg-white border-b border-gray-200 px-4 md:px-8 py-4">
-      <div className="flex items-center justify-between gap-4">
-
-        {/* Back to Home */}
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-8">
+      {/* Left: back to home + page title */}
+      <div className="flex min-w-0 items-center gap-4">
         <Link
           href="/"
-          className="flex items-center gap-2 text-sm font-medium text-[#001969] hover:text-blue-700 transition whitespace-nowrap"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-[#001969]"
         >
-          <ArrowLeft size={19} />
+          <ArrowLeft size={16} />
           <span className="hidden sm:inline">Back to Home</span>
         </Link>
+        <h2 className="hidden truncate text-sm font-bold text-slate-500 md:block">
+          {titles[pathname] ?? "StudyFlow"}
+        </h2>
+      </div>
 
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search
-            size={19}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            type="text"
-            placeholder="Search documents, highlights..."
-            className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:border-[#001969] focus:ring-2 focus:ring-[#001969]/10 transition"
-          />
-        </div>
+      {/* Right: upload shortcut, notifications, profile */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        <Link
+          href="/dashboard/documents"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#001969] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#00124a]"
+        >
+          <Upload size={16} />
+          <span className="hidden sm:inline">Upload</span>
+        </Link>
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-3">
+        <button
+          className="relative rounded-xl p-2.5 text-slate-500 transition hover:bg-slate-50 hover:text-[#001969]"
+          aria-label="Notifications"
+        >
+          <Bell size={19} />
+        </button>
 
-          {/* Notifications */}
+        <div className="relative" ref={menuRef}>
           <button
-            aria-label="Notifications"
-            className="relative p-3 rounded-xl text-gray-600 hover:bg-blue-50 hover:text-[#001969] transition"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            className="flex items-center gap-3 rounded-xl p-1.5 pr-2.5 transition hover:bg-slate-50"
           >
-            <Bell size={21} />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E8EEFF] text-sm font-bold text-[#001969]">
+              {user?.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+              ) : (
+                initials || <User size={17} />
+              )}
+            </span>
+            <span className="hidden text-left lg:block">
+              <span className="block text-sm font-semibold leading-tight text-slate-800">{user?.name ?? "…"}</span>
+              <span className="block text-xs text-slate-500">{user?.email ?? ""}</span>
+            </span>
+            <ChevronDown size={16} className={`text-slate-400 transition ${open ? "rotate-180" : ""}`} />
           </button>
 
-          {/* Profile */}
-          <div className="relative">
-            <button
-              onClick={() => setShowProfile(!showProfile)}
-              className="flex items-center gap-2 p-2 rounded-xl hover:bg-gray-50 transition"
+          {open && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg"
             >
-              <div className="w-10 h-10 rounded-full bg-[#001969] flex items-center justify-center text-white font-semibold">
-                F
+              <div className="border-b border-slate-100 px-3 py-2.5">
+                <p className="truncate text-sm font-semibold text-slate-800">{user?.name}</p>
+                <p className="truncate text-xs text-slate-500">{user?.email}</p>
               </div>
-
-              <div className="hidden md:block text-left">
-                <p className="text-sm font-semibold text-gray-900">
-                  Student
-                </p>
-                <p className="text-xs text-gray-500">
-                  Free Account
-                </p>
-              </div>
-
-              <ChevronDown size={16} className="text-gray-500 hidden md:block" />
-            </button>
-
-            {showProfile && (
-              <div className="absolute right-0 top-full mt-3 w-52 bg-white border border-gray-200 rounded-xl shadow-lg py-2 z-50">
-                <button className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 hover:bg-blue-50">
-                  <UserRound size={17} />
-                  My Profile
-                </button>
-
-                <button className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 hover:bg-blue-50">
-                  <Settings size={17} />
-                  Settings
-                </button>
-
-                <div className="border-t border-gray-100 my-1" />
-
-                <button className="flex items-center gap-3 w-full px-4 py-3 text-sm text-red-500 hover:bg-red-50">
-                  <LogOut size={17} />
-                  Sign Out
-                </button>
-              </div>
-            )}
-          </div>
+              <Link
+                href="/dashboard/settings"
+                onClick={() => setOpen(false)}
+                role="menuitem"
+                className="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-[#001969]"
+              >
+                <Settings size={17} />
+                Settings
+              </Link>
+              <button
+                onClick={handleLogout}
+                role="menuitem"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-red-50 hover:text-red-600"
+              >
+                <LogOut size={17} />
+                Log Out
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>
