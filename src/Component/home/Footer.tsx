@@ -37,11 +37,7 @@ export default function Footer() {
 
         </div>
 
-        <div className="border-t border-gray-700 mt-10 pt-6 text-center">
-          <p className="text-sm text-gray-400">
-            © {new Date().getFullYear()} StudyFlow. All rights reserved.
-          </p>
-        </div>
+        
 
       </div>
     </footer>

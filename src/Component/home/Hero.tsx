@@ -40,7 +40,7 @@ export default function Hero() {
 
           <div className="mt-9 flex flex-wrap gap-4">
             <Link
-              href="/signup"
+              href="/register"
               className="group flex items-center gap-3 rounded-xl bg-[#7655E8] px-7 py-4 font-semibold text-white shadow-lg shadow-[#7655E8]/30 transition-all duration-300 hover:-translate-y-1 hover:bg-[#6342D0] hover:shadow-xl"
             >
               Get Started

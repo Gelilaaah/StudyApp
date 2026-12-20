@@ -108,7 +108,7 @@ export default function AISection() {
         {/* CTA */}
         <div className="mt-14 text-center">
           <Link
-            href="/signup"
+            href="/register"
             className="group inline-flex items-center gap-3 rounded-xl bg-[#7655E8] px-8 py-4 font-semibold text-white shadow-lg shadow-[#7655E8]/20 transition-all duration-300 hover:-translate-y-1 hover:bg-[#6547D9] hover:shadow-xl hover:shadow-[#7655E8]/30"
           >
             Start Learning
